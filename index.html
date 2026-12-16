@@ -163,6 +163,10 @@ tr.dead td{opacity:.35}
     <label class="sw" id="dblRow"><input type="checkbox" id="dbl"> Finir sur un double (double out)</label>
     <div class="lab">Comment tu joues</div>
     <div class="seg" data-k="input"><button data-v="virtual">Lancer à l'écran</button><button data-v="marker">Marqueur pour ma vraie cible</button></div>
+    <div id="gbRow">
+      <div class="lab">Si on dépasse 301</div>
+      <div class="seg" data-k="gb"><button data-v="classic">Règle classique : retour au score du début de volée</button><button data-v="bounce">Rebond : on redescend d’autant</button></div>
+    </div>
     <div id="precRow">
       <div class="lab">Précision de ta main</div>
       <div class="seg" data-k="prec"><button data-v="deb">Débutant</button><button data-v="club">Club</button><button data-v="pro">Pro</button></div>
@@ -326,7 +330,7 @@ function newGame(){
   token++;hist=[];busy=false;
   const start=X01(cfg.mode)?+cfg.mode:0;
   if(!MODES[cfg.mode])cfg.mode='501';
-  state={mode:cfg.mode,dbl:cfg.dbl,input:cfg.input,round:1,cur:0,over:false,winner:-1,pending:false,
+  state={mode:cfg.mode,dbl:cfg.dbl,gb:cfg.gb||'classic',input:cfg.input,round:1,cur:0,over:false,winner:-1,pending:false,
     players:cfg.players.map((p,i)=>({name:p.name||('Joueur '+(i+1)),bot:+p.bot||0,c:COLORS[i],score:start,scored:0,darts:0,pts:0,mk:0,target:1,marks:Object.fromEntries(CR.map(n=>[n,0]))})),
     turn:{darts:[],start,bust:false},log:[]};
   $('#win').hidden=true;
@@ -355,7 +359,7 @@ function applyDart(h){
     if(all&&state.players.length>1&&state.players.every(o=>o===p||p.pts>=o.pts))win();
   }else if(state.mode=='gotcha'){
     let tot=p.score+h.v,ok=true;
-    if(tot>GOT){const over=tot-GOT;tot=GOT-over;end=true;sfx('bust');toast('Dépassé de '+over+' : retour à '+tot+', fin de la volée')}
+    if(tot>GOT){end=true;sfx('bust');if(state.gb=='bounce'){const over=tot-GOT;tot=GOT-over;toast('Dépassé de '+over+' : retour à '+tot+', fin de la volée')}else{tot=t.start;ok=false;t.bust=true;toast('Bust ! Retour à '+t.start)}}
     {p.scored+=tot-p.score;p.score=tot;
       if(h.v&&ok){const vic=state.players.filter(o=>o!==p&&o.score==tot&&tot>0);vic.forEach(o=>o.score=0);if(vic.length&&tot!=GOT)gotchaFx(p,vic)}
       if(tot==GOT)win()}
@@ -484,9 +488,10 @@ function killList(){
   if(state.pending||left<1)return[];
   return state.players.filter(o=>o!==p&&o.score>0&&o.score!==p.score).map(o=>{
     if(o.score>p.score){const need=o.score-p.score;return{o,need,co:checkout(need,left,false),b:false}}
+    if(state.gb!='bounce')return null;
     const need=2*GOT-o.score-p.score;
     return{o,need,co:need>GOT-p.score?bounceRoute(need,GOT-p.score,left):null,b:true};
-  }).sort((a,b)=>(!!b.co-!!a.co)||a.need-b.need);
+  }).filter(Boolean).sort((a,b)=>(!!b.co-!!a.co)||a.need-b.need);
 }
 function render(){
   if(!state)return;
@@ -556,7 +561,7 @@ function render(){
   const RULES={
     x01:'Chaque joueur part de '+state.mode+' et doit arriver pile à 0'+(state.dbl?' en finissant sur un double (le Bull compte comme double).':'.')+' Dépasser = bust : la volée est annulée.',
     cricket:'Ferme 15 à 20 et le Bull (3 touches chacun ; double = 2, triple = 3). Une fois fermé, chaque touche rapporte des points tant qu\u2019un adversaire ne l\u2019a pas fermé. Gagne : tout fermé et au moins autant de points.',
-    gotcha:'Monte de 0 à '+GOT+' pile, sans obligation de finir sur un double. Si tu dépasses, tu redescends d\u2019autant (ex. 290 + 20 = 310, dépassement de 9 : retour à 292) et ta volée s\u2019arrête.',
+    gotcha:'Monte de 0 à '+GOT+' pile, sans obligation de finir sur un double. '+(state.gb=='bounce'?'Si tu dépasses, tu redescends d\u2019autant (ex. 290 + 20 = 310, dépassement de 9 : retour à 292) et ta volée s\u2019arrête.':'Si tu dépasses, c\u2019est un bust : ta volée s\u2019arrête et tu reviens à ton score du début de volée.')+'',
     atc:'Touche 1, 2, 3… jusqu\u2019à 20, puis le Bull. Simple, double ou triple : tout compte.',
     baseball:BB+' manches : à la manche N on vise le N. Simple = 1 point, double = 2, triple = 3. Égalité après 9 manches : manches supplémentaires.',
     high:HS+' volées de 3 fléchettes : le plus gros total gagne. Égalité : volée supplémentaire.'};
@@ -858,7 +863,7 @@ let draft;
 function openSetup(fresh){draft=JSON.parse(JSON.stringify(cfg));if(fresh===true)draft.players.forEach(p=>p.name='');$('#cancelSetup').hidden=!state;drawSetup();$('#win').hidden=true;$('#setup').hidden=false;$('#startBtn').focus()}
 function drawSetup(){
   document.querySelectorAll('#setup .seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',draft[s.dataset.k]==b.dataset.v)));
-  $('#dblRow').hidden=!X01(draft.mode);$('#dbl').checked=draft.dbl;
+  $('#dblRow').hidden=!X01(draft.mode);$('#gbRow').hidden=draft.mode!='gotcha';if(!draft.gb)draft.gb='classic';$('#dbl').checked=draft.dbl;
   $('#precRow').hidden=draft.input!='virtual';
   $('#plist').innerHTML=draft.players.map((p,i)=>`<div class="prow"><i style="background:${COLORS[i]}"></i><input data-i="${i}" value="${esc(p.name)}" placeholder="Joueur ${i+1}" maxlength="16" aria-label="Nom du joueur ${i+1}"><select data-i="${i}" aria-label="Type"><option value="0">Humain</option>${LVL_ORDER.map(k=>`<option value="${k}"${+p.bot==k?' selected':''}>${LEVELS[k][0]}</option>`).join('')}</select>${draft.players.length>1?`<button class="ghost" data-del="${i}" aria-label="Retirer">✕</button>`:''}</div>`).join('');
   $('#addP').hidden=draft.players.length>=8;
