@@ -339,7 +339,7 @@ function applyDart(h){
     if(all&&state.players.length>1&&state.players.every(o=>o===p||p.pts>=o.pts))win();
   }else if(state.mode=='gotcha'){
     let tot=p.score+h.v,ok=true;
-    if(tot>GOT){const over=tot-GOT;tot=GOT-over;sfx('bust');toast('Dépassé de '+over+' : retour à '+tot)}
+    if(tot>GOT){const over=tot-GOT;tot=GOT-over;end=true;sfx('bust');toast('Dépassé de '+over+' : retour à '+tot+', fin de la volée')}
     {p.scored+=tot-p.score;p.score=tot;
       if(h.v&&ok){const vic=state.players.filter(o=>o!==p&&o.score==tot&&tot>0);vic.forEach(o=>o.score=0);if(vic.length&&tot!=GOT)gotchaFx(p,vic)}
       if(tot==GOT)win()}
@@ -453,6 +453,15 @@ function throwAt(x,y,g){
 
 /* ---------- interface ---------- */
 const MARK=['','/','✕','⊗'];
+function bounceRoute(need,rem,left){
+  const one=easy(need);if(one)return[one];
+  if(left<2)return null;
+  const A=SET.concat(Array.from({length:20},(_,i)=>({n:20-i,m:1,v:20-i,label:''+(20-i)})));
+  for(const a of A){if(a.v>=rem)continue;const b=easy(need-a.v);if(b)return[a,b]}
+  if(left<3)return null;
+  for(const a of A){if(a.v>=rem)continue;for(const b of A){if(a.v+b.v>=rem)continue;const c=easy(need-a.v-b.v);if(c)return[a,b,c]}}
+  return null;
+}
 function killList(){
   if(!state||state.mode!='gotcha'||state.over)return[];
   const p=state.players[state.cur],left=3-state.turn.darts.length;
@@ -460,7 +469,7 @@ function killList(){
   return state.players.filter(o=>o!==p&&o.score>0&&o.score!==p.score).map(o=>{
     if(o.score>p.score){const need=o.score-p.score;return{o,need,co:checkout(need,left,false),b:false}}
     const need=2*GOT-o.score-p.score;
-    return{o,need,co:need>GOT-p.score?checkout(need,left,false):null,b:true};
+    return{o,need,co:need>GOT-p.score?bounceRoute(need,GOT-p.score,left):null,b:true};
   }).sort((a,b)=>(!!b.co-!!a.co)||a.need-b.need);
 }
 function render(){
@@ -531,7 +540,7 @@ function render(){
   const RULES={
     x01:'Chaque joueur part de '+state.mode+' et doit arriver pile à 0'+(state.dbl?' en finissant sur un double (le Bull compte comme double).':'.')+' Dépasser = bust : la volée est annulée.',
     cricket:'Ferme 15 à 20 et le Bull (3 touches chacun ; double = 2, triple = 3). Une fois fermé, chaque touche rapporte des points tant qu\u2019un adversaire ne l\u2019a pas fermé. Gagne : tout fermé et au moins autant de points.',
-    gotcha:'Monte de 0 à '+GOT+' pile, sans obligation de finir sur un double. Si tu dépasses, tu redescends d\u2019autant (ex. 290 + 20 = 310, dépassement de 9 : retour à 292) et tu continues ta volée.',
+    gotcha:'Monte de 0 à '+GOT+' pile, sans obligation de finir sur un double. Si tu dépasses, tu redescends d\u2019autant (ex. 290 + 20 = 310, dépassement de 9 : retour à 292) et ta volée s\u2019arrête.',
     atc:'Touche 1, 2, 3… jusqu\u2019à 20, puis le Bull. Simple, double ou triple : tout compte.',
     baseball:BB+' manches : à la manche N on vise le N. Simple = 1 point, double = 2, triple = 3. Égalité après 9 manches : manches supplémentaires.',
     high:HS+' volées de 3 fléchettes : le plus gros total gagne. Égalité : volée supplémentaire.'};
