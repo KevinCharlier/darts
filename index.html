@@ -549,7 +549,17 @@ function render(){
     }).join('')+'</tbody></table></div>';
 
   const KL=killList();
-  $('#gotcha').innerHTML=state.mode!='gotcha'||state.over?'':
+  if(X01(state.mode)&&!state.over){
+    const left=Math.max(0,3-t.darts.length),rem=p.score,co=t.bust||state.pending||!left?null:checkout(rem,left,state.dbl);
+    let route,cls='';
+    if(t.bust)route='Bust';
+    else if(co)route=co.map(d=>d.label).join(' · ');
+    else if(rem>170||(state.dbl&&rem>40&&left==1)||left==0){const L=[40,32,36,24,20,16].find(L=>rem-L>0&&easy(rem-L)&&rem-L<=60);route=rem>170?'Vise T20':L&&left==1?'Vise '+easy(rem-L).label+' → reste '+L:'Vise T20';cls=' no'}
+    else{const L=[40,32,36,24,20,16,8,12,4,2].find(L=>rem-L>0&&easy(rem-L));route=L?'Vise '+easy(rem-L).label+' → reste '+L+(state.dbl?' (D'+L/2+')':''):'Pas de finish';cls=' no'}
+    $('#gotcha').innerHTML='<section class="kill"><h2>Pour gagner <small>'+(left?'avec '+left+' fléchette'+(left>1?'s':''):'')+(state.dbl?' · finir sur un double':'')+'</small></h2>'+
+      `<div class="krow win${co?'':cls}" style="--pc:${p.c}"><b>${esc(p.name)}<small>${co?'finish possible':rem<=170?'pas de finish cette volée':'trop loin pour finir'}</small></b><strong>${rem}</strong><span>${esc(route)}</span></div>`+
+      state.players.filter(o=>o!==p&&o.score<=170).map(o=>{const c=checkout(o.score,3,state.dbl);return `<div class="krow no" style="--pc:${o.c}"><b>${esc(o.name)}<small>prochain tour</small></b><strong>${o.score}</strong><span>${c?c.map(d=>d.label).join(' · '):'—'}</span></div>`}).join('')+'</section>';
+  }else $('#gotcha').innerHTML=state.mode!='gotcha'||state.over?'':
     '<section class="kill"><h2>Gagner ou éliminer <small>avec '+(3-t.darts.length)+' fléchette'+(3-t.darts.length>1?'s':'')+'</small></h2>'+
     (()=>{const rem=GOT-p.score,left=3-t.darts.length,co=state.pending||left<1?null:checkout(rem,left,false);return `<div class="krow win${co?'':' no'}" style="--pc:${p.c}"><b>Gagner<small>${GOT} pile</small></b><strong>${rem}</strong><span>${co?co.map(d=>d.label).join(' · '):'impossible'}</span></div>`})()+
     (KL.length?KL.map(k=>`<div class="krow${k.co?'':' no'}" style="--pc:${k.o.c}"><b>${esc(k.o.name)}<small>à ${k.o.score}${k.b?' · par rebond':''}</small></b><strong>${k.need}</strong><span>${k.co?k.co.map(d=>d.label).join(' · '):'impossible'}</span></div>`).join('')
