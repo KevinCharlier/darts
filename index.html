@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Darts</title>
 <meta name="claude:search" content="Darts : jeu de fléchettes interactif sur une cible dessinée à l'écran : on vise en maintenant le doigt ou la souris puis on relâche pour lancer. Modes 301, 501, 701, Cricket, Gotcha, Around the Clock, Baseball et High Score, de 1 à 8 joueurs humains ou ordinateur, avec historique des volées, annulation et suggestions de finish. Peut aussi servir de marqueur pour une vraie cible de darts. Ambiance pub sombre, cible noire, crème, rouge et verte.">
 <meta name="theme-color" content="#121010">
@@ -20,6 +20,7 @@
 :root{color-scheme:dark;--bg:#121010;--pan:#1e1917;--pan2:#2a2320;--line:#3a312c;--ink:#f3e6c8;--mut:#b4a68b;--red:#e03a3e;--grn:#2e9b5b;--hd:'Barlow Condensed','Arial Narrow',sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:radial-gradient(ellipse 70% 60% at 32% 42%,#33241c 0,#1a1412 55%,var(--bg) 100%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--pan2);font-weight:600}
@@ -161,6 +162,19 @@ tr.dead td{opacity:.35}
   </div>
 </div>
 
+<style>
+#pickB{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+#pickB button{min-height:96px;font-family:var(--hd);font-size:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#pickB button small{font-family:Barlow,sans-serif;font-size:14px;font-weight:400;color:var(--mut)}
+#pickB button:nth-child(2){background:#1f6b40}#pickB button:nth-child(3){background:#9e2a27}
+</style>
+<div class="ov" id="pick" hidden>
+  <div class="dlg" role="dialog" aria-labelledby="pickT" style="width:min(420px,100%)">
+    <h2 id="pickT">Le 20</h2>
+    <div id="pickB"></div>
+    <div class="row"><button id="pickX" class="ghost">Annuler</button></div>
+  </div>
+</div>
 <div class="ov" id="win" hidden>
   <div class="dlg" role="dialog" aria-labelledby="winTitle">
     <h2 id="winTitle">Victoire</h2>
@@ -200,6 +214,9 @@ tr.dead td{opacity:.35}
 const $=s=>document.querySelector(s);
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const R={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170,num:196,edge:228};
+const RM={bi:14,bo:30,ti:80,to:112,di:138,do:170,num:196,edge:228};
+const G=()=>(state?state.input:cfg.input)=='marker'?RM:R;
+function remap(x,y,f,t){const r=Math.hypot(x,y);if(!r)return{x,y};const A=[0,f.bi,f.bo,f.ti,f.to,f.di,f.do],B=[0,t.bi,t.bo,t.ti,t.to,t.di,t.do];let n=r-f.do+t.do;for(let i=1;i<A.length;i++)if(r<=A[i]){n=B[i-1]+(r-A[i-1])/(A[i]-A[i-1])*(B[i]-B[i-1]);break}return{x:x*n/r,y:y*n/r}}
 const COLORS=['#e03a3e','#3aa0e0','#f2c14e','#a77be0','#f07f2e','#2ec4b6','#ec6fb0','#9bd14b'];
 const LEVELS={1:['Ordi débutant',40,.08,0],4:['Ordi facile',28,.03,0],2:['Ordi moyen',20,.01,1],3:['Ordi fort',13,0,1],5:['Ordi expert',8,0,1]};
 const LVL_ORDER=[1,4,2,3,5];
@@ -216,7 +233,7 @@ const save=()=>{try{localStorage.setItem('flechettes.cfg',JSON.stringify(cfg))}c
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- géométrie de la cible ---------- */
-function hitAt(x,y){
+function hitAt(x,y,R=G()){
   const r=Math.hypot(x,y);
   if(r<=R.bi)return{n:25,m:2,v:50,label:'Bull'};
   if(r<=R.bo)return{n:25,m:1,v:25,label:'25'};
@@ -226,9 +243,9 @@ function hitAt(x,y){
   const m=r<=R.ti?1:r<=R.to?3:r<=R.di?1:2;
   return{n,m,v:n*m,label:(m==3?'T':m==2?'D':'')+n};
 }
-function aimPoint(t){
-  if(t.n==25)return{x:0,y:0};
-  const a=ORDER.indexOf(t.n)*18*Math.PI/180,r=t.m==3?103:t.m==2?166:135;
+function aimPoint(t,R=G()){
+  if(t.n==25)return t.m==2?{x:0,y:0}:{x:0,y:-(R.bi+R.bo)/2};
+  const a=ORDER.indexOf(t.n)*18*Math.PI/180,r=t.m==3?(R.ti+R.to)/2:t.m==2?(R.di+R.do)/2:(R.to+R.di)/2;
   return{x:r*Math.sin(a),y:-r*Math.cos(a)};
 }
 function gauss(){let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())}
@@ -272,7 +289,7 @@ function newGame(){
     players:cfg.players.map((p,i)=>({name:p.name||('Joueur '+(i+1)),bot:+p.bot||0,c:COLORS[i],score:start,scored:0,darts:0,pts:0,mk:0,target:1,marks:Object.fromEntries(CR.map(n=>[n,0]))})),
     turn:{darts:[],start,bust:false},log:[]};
   $('#win').hidden=true;
-  render();dirty=true;
+  buildBoard();render();dirty=true;
   if(state.players[0].bot)botTurn();
 }
 function applyDart(h){
@@ -389,8 +406,8 @@ function botTurn(){
     else{
       let tg=botAim(p);
       if(!L[3]&&tg.m==3)tg={n:tg.n,m:1};
-      const a=aimPoint(tg);
-      throwAt(a.x+gauss()*sg,a.y+gauss()*sg);
+      const a=aimPoint(tg,R);
+      throwAt(a.x+gauss()*sg,a.y+gauss()*sg,R);
     }
     if(!state.pending&&!state.over)setTimeout(step,750);
   };
@@ -398,8 +415,11 @@ function botTurn(){
 }
 
 /* ---------- lancer ---------- */
-function throwAt(x,y){
-  const h=hitAt(x,y);h.x=x;h.y=y;
+function throwAt(x,y,g){
+  const D=G();g=g||D;
+  const h=hitAt(x,y,g);
+  if(g!==D&&Math.hypot(x,y)<500){const q=remap(x,y,g,D);x=q.x;y=q.y}
+  h.x=x;h.y=y;
   anims.push({x,y,t:performance.now(),text:h.v?h.label:'Raté'});
   sfx(h.v?'hit':'miss');
   try{navigator.vibrate&&navigator.vibrate(h.v?18:40)}catch(e){}
@@ -438,7 +458,7 @@ function render(){
   $('#hint').innerHTML=hint;
   $('#help').textContent=state.input=='virtual'
     ?'Maintiens le doigt (ou la souris) sur la cible, glisse pour viser, et relâche quand le cercle est le plus petit.'
-    :'Touche l’endroit exact où ta fléchette s’est plantée, puis relâche. Utilise « Raté » si elle est hors cible.';
+    :'Touche la case où ta fléchette s’est plantée (doubles et triples sont agrandis). Appui long sur un chiffre pour choisir simple, double ou triple. « Raté » si elle est hors cible.';
   $('#inputBtn').textContent=state.input=='virtual'?'Mode : lancer':'Mode : marqueur';
   $('#missBtn').hidden=!!p.bot;
   $('#missBtn').disabled=busy||state.over||state.pending;
@@ -514,6 +534,7 @@ const cv=$('#cv'),ctx=cv.getContext('2d'),wrap=$('#wrap');
 let size=400,sc=1,dpr=1,dirty=true,aim=null,anims=[];
 const off=document.createElement('canvas'),octx=off.getContext('2d');
 function buildBoard(){
+  const R=G();
   dpr=Math.min(window.devicePixelRatio||1,3);
   size=Math.max(200,Math.floor(wrap.clientWidth));
   sc=size/2/R.edge;
@@ -593,18 +614,30 @@ function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*siz
 cv.addEventListener('pointerdown',e=>{
   if(!canPlay())return;
   e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  const[px,py]=pos(e);aim={px,py,touch:e.pointerType!='mouse',t0:performance.now(),id:e.pointerId};
+  const[px,py]=pos(e);aim={px,py,sx:px,sy:py,touch:e.pointerType!='mouse',t0:performance.now(),id:e.pointerId};
+  if(state.input=='marker')aim.lp=setTimeout(()=>{if(!aim)return;const p=aimNow(performance.now()),h=hitAt(p.x,p.y);aim=null;dirty=true;if(h.n)openPick(h.n)},450);
   if(ac&&ac.state=='suspended')ac.resume();
 });
-cv.addEventListener('pointermove',e=>{if(aim&&e.pointerId==aim.id){const[px,py]=pos(e);aim.px=px;aim.py=py}});
+cv.addEventListener('pointermove',e=>{if(aim&&e.pointerId==aim.id){const[px,py]=pos(e);aim.px=px;aim.py=py;if(aim.lp&&Math.hypot(px-aim.sx,py-aim.sy)>12){clearTimeout(aim.lp);aim.lp=0}}});
 cv.addEventListener('pointerup',e=>{
   if(!aim||e.pointerId!=aim.id)return;
+  clearTimeout(aim.lp);
   const p=aimNow(performance.now());let x=p.x,y=p.y;
   if(state.input=='virtual'){const sg=(PREC[cfg.prec]||13)*p.k;x+=gauss()*sg;y+=gauss()*sg}
   aim=null;dirty=true;
   if(canPlay())throwAt(x,y);
 });
-cv.addEventListener('pointercancel',()=>{aim=null;dirty=true});
+cv.addEventListener('pointercancel',()=>{if(aim)clearTimeout(aim.lp);aim=null;dirty=true});
+function openPick(n){
+  const opts=n==25?[[25,1,'25'],[25,2,'Bull']]:[[n,1,''+n],[n,2,'D'+n],[n,3,'T'+n]];
+  $('#pickT').textContent=n==25?'Bull':'Le '+n;
+  $('#pickB').innerHTML=opts.map(o=>`<button data-n="${o[0]}" data-m="${o[1]}">${o[2]}<small>${o[1]==1?'simple':o[1]==2?(n==25?'50':'double'):'triple'}</small></button>`).join('');
+  $('#pick').hidden=false;
+  try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
+}
+$('#pickB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#pick').hidden=true;if(!canPlay())return;const a=aimPoint({n:+b.dataset.n,m:+b.dataset.m});throwAt(a.x,a.y)});
+$('#pickX').onclick=()=>{$('#pick').hidden=true};
+$('#pick').addEventListener('click',e=>{if(e.target.id=='pick')$('#pick').hidden=true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 new ResizeObserver(buildBoard).observe(wrap);
 if(document.fonts)document.fonts.ready.then(buildBoard);
@@ -618,7 +651,7 @@ $('#againBtn').onclick=()=>{
   newGame();
 };
 const setSound=()=>{const b=$('#soundBtn');b.textContent='Son : '+(cfg.sound?'oui':'non');b.setAttribute('aria-pressed',cfg.sound)};
-$('#inputBtn').onclick=()=>{state.input=cfg.input=state.input=='virtual'?'marker':'virtual';save();render();toast(state.input=='virtual'?'Lancer : vise, puis relâche':'Marqueur : touche la case exacte')};
+$('#inputBtn').onclick=()=>{if(!state)return;state.input=cfg.input=state.input=='virtual'?'marker':'virtual';save();state.turn.darts.forEach(d=>{if(d.x!=null&&Math.hypot(d.x,d.y)<500){const q=state.input=='marker'?remap(d.x,d.y,R,RM):remap(d.x,d.y,RM,R);d.x=q.x;d.y=q.y}});buildBoard();render();toast(state.input=='virtual'?'Lancer : vise, puis relâche':'Marqueur : touche la case exacte')};
 $('#soundBtn').onclick=()=>{cfg.sound=!cfg.sound;save();setSound();if(cfg.sound)sfx('hit')};
 document.addEventListener('keydown',e=>{if((e.key=='z'&&(e.ctrlKey||e.metaKey))||(e.key=='u'&&!/INPUT|SELECT/.test(e.target.tagName))){e.preventDefault();undo()}});
 
@@ -668,6 +701,9 @@ function press(k){
 $('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)});
 document.addEventListener('keydown',e=>{if($('#gate').hidden)return;if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key=='Backspace')press('B')});
 
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 setSound();buildBoard();requestAnimationFrame(frame);
 }
 </script>
