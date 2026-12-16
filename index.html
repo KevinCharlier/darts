@@ -218,6 +218,19 @@ tr.dead td{opacity:.35}
     <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="C" aria-label="Tout effacer">C</button><button data-k="0">0</button><button data-k="B" aria-label="Effacer un chiffre">⌫</button></div>
   </div>
 </div>
+<style>
+#gfx{position:fixed;inset:0;z-index:25;pointer-events:none;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle,rgba(0,0,0,.25),rgba(0,0,0,.7))}
+#gfx[hidden]{display:none}
+#gfx .gbig{text-align:center;animation:gpop .5s cubic-bezier(.2,1.6,.4,1) both,gshake .4s .5s 2}
+#gfx .gbig b{display:block;font-family:var(--hd);font-weight:700;font-size:clamp(72px,16vw,160px);line-height:.95;color:#fff;text-shadow:0 0 30px var(--gc),0 6px 0 rgba(0,0,0,.5);-webkit-text-stroke:3px var(--gc)}
+#gfx .gbig span{display:block;margin-top:10px;text-shadow:0 2px 8px #000,0 0 2px #000;font-family:var(--hd);font-size:clamp(26px,5vw,40px);color:var(--ink)}
+#gfx .gbig span i{font-style:normal;color:var(--vc)}
+#gfx .cf{position:absolute;top:-20px;width:12px;height:18px;border-radius:3px;animation:gfall linear forwards}
+@keyframes gpop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:scale(1) rotate(-4deg);opacity:1}}
+@keyframes gshake{25%{transform:translateX(-12px) rotate(-6deg)}75%{transform:translateX(12px) rotate(-2deg)}}
+@keyframes gfall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+<div id="gfx" hidden aria-live="assertive"></div>
 <div id="toast"></div>
 
 <script>
@@ -327,7 +340,7 @@ function applyDart(h){
     let tot=p.score+h.v,ok=true;
     if(tot>GOT){const over=tot-GOT;tot=GOT-over;sfx('bust');toast('Dépassé de '+over+' : retour à '+tot)}
     {p.scored+=tot-p.score;p.score=tot;
-      if(h.v&&ok)state.players.forEach(o=>{if(o!==p&&o.score==tot&&tot>0){o.score=0;toast('Gotcha ! '+o.name+' retombe à 0')}});
+      if(h.v&&ok){const vic=state.players.filter(o=>o!==p&&o.score==tot&&tot>0);vic.forEach(o=>o.score=0);if(vic.length&&tot!=GOT)gotchaFx(p,vic)}
       if(tot==GOT)win()}
   }else if(state.mode=='baseball'){
     if(h.n&&h.n==bbT(state.round))p.pts+=h.m;
@@ -532,6 +545,17 @@ function showWin(){
   $('#winStats').textContent=s;
   $('#win').hidden=false;$('#againBtn').focus();
 }
+let gfxT;
+function gotchaFx(p,vic){
+  const g=$('#gfx');
+  const cols=[p.c,...vic.map(v=>v.c),'#f3e6c8'];
+  let conf='';
+  for(let i=0;i<46;i++)conf+=`<i class="cf" style="left:${Math.random()*100}%;background:${cols[i%cols.length]};animation-duration:${1.4+Math.random()*1.4}s;animation-delay:${Math.random()*.5}s"></i>`;
+  g.innerHTML=conf+`<div class="gbig" style="--gc:${p.c};--vc:${vic[0].c}"><b>GOTCHA !</b><span><i>${vic.map(v=>esc(v.name)).join(' et ')}</i> retombe${vic.length>1?'nt':''} à 0</span></div>`;
+  g.hidden=false;sfx('gotcha');
+  try{navigator.vibrate&&navigator.vibrate([60,40,60,40,160])}catch(e){}
+  clearTimeout(gfxT);gfxT=setTimeout(()=>{g.hidden=true;g.innerHTML=''},2600);
+}
 let toastT;
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1300)}
 
@@ -548,6 +572,11 @@ function sfx(k){
       for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,4);
       const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=b;f.type='lowpass';f.frequency.value=k=='hit'?1400:500;
       s.connect(f);f.connect(g);g.gain.value=k=='hit'?.9:.5;s.start(t);
+    }else if(k=='gotcha'){
+      const tone=(f,st,d,type,v)=>{const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,st);o.connect(gg);gg.connect(ac.destination);gg.gain.setValueAtTime(0,st);gg.gain.linearRampToValueAtTime(v,st+.02);gg.gain.setValueAtTime(v,st+d*.7);gg.gain.exponentialRampToValueAtTime(.001,st+d);o.start(st);o.stop(st+d+.02);return o};
+      [[392,0,.12],[523,.12,.12],[659,.24,.12],[784,.36,.12],[659,.5,.1],[784,.6,.38]].forEach(([f,d,l])=>{tone(f,t+d,l,'square',.09);tone(f/2,t+d,l,'triangle',.12)});
+      [0,.32,.64].forEach((d,i)=>{const o=tone(330-i*40,t+1.05+d,.3,'sawtooth',.11);o.frequency.exponentialRampToValueAtTime(260-i*40,t+1.05+d+.28)});
+      const o=tone(210,t+2.02,.9,'sawtooth',.12);o.frequency.exponentialRampToValueAtTime(90,t+2.9);
     }else{
       const notes=k=='win'?[523,659,784,1047]:[220,165];
       notes.forEach((fr,i)=>{const o=ac.createOscillator(),gg=ac.createGain();o.type=k=='win'?'triangle':'sawtooth';o.frequency.value=fr;o.connect(gg);gg.connect(ac.destination);
