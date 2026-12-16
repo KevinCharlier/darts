@@ -432,6 +432,7 @@ function throwAt(x,y,g){
 const MARK=['','/','✕','⊗'];
 function render(){
   if(!state)return;
+  dirty=true;
   const p=state.players[state.cur],t=state.turn;
   $('#sub').textContent=MODES[state.mode]+(X01(state.mode)&&state.dbl?' · double out':'')+' · manche '+state.round;
   $('#now').style.setProperty('--pc',p.c);
@@ -445,7 +446,7 @@ function render(){
     hint=co?`Finish possible : <strong>${co.map(d=>d.label).join(' · ')}</strong>`:p.score<=170&&!t.bust?'Pas de finish en '+left+' fléchette'+(left>1?'s':'')+' : prépare ton double.':'Reste '+p.score+' points.';
   }else if(state.mode=='cricket'){
     const open=CR.filter(n=>p.marks[n]<3).map(n=>n==25?'Bull':n);
-    hint=open.length?'À fermer : <strong>'+open.join(' · ')+'</strong>'+(open.length<7?' · les chiffres fermés rapportent des points':''):(state.players.length==1?'Tout est fermé : continue à marquer, fin après 20 manches.':'Tout est fermé : marque des points.');
+    hint=open.length?'À fermer : <strong>'+open.join(' · ')+'</strong>'+(open.length<7?' · <span style="color:#2e9b5b">vert</span> = fermé, rapporte des points · <span style="color:#e03a3e">✕</span> = fermé par tous':''):(state.players.length==1?'Tout est fermé : continue à marquer, fin après 20 manches.':'Tout est fermé : marque des points.');
   }else if(state.mode=='gotcha'){
     const rem=GOT-p.score,left=3-t.darts.length,co=t.bust?null:checkout(rem,left,false);
     const kill=t.bust||state.pending?[]:state.players.filter(o=>o!==p&&o.score>p.score).map(o=>{const need=o.score-p.score,c=checkout(need,left,false);return '<strong style="color:'+o.c+'">'+esc(o.name)+'</strong> ('+o.score+') : fais <strong>'+need+'</strong>'+(c?' → '+c.map(d=>d.label).join(' · '):' (impossible en '+left+' fl.)')});
@@ -585,13 +586,84 @@ function aimNow(now){
   }
   return{x,y,k};
 }
+/* ---------- surbrillance de la cible ---------- */
+const RM_MOTION=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function hlInfo(){
+  if(!state||state.over)return null;
+  const p=state.players[state.cur],m=state.mode,st={};
+  if(m=='cricket'){
+    for(let n=1;n<=20;n++)st[n]='off';
+    for(const n of CR){
+      const others=state.players.filter(o=>o!==p);
+      if(p.marks[n]<3)st[n]='target';
+      else if(others.length&&others.every(o=>o.marks[n]>=3))st[n]='dead';
+      else st[n]='closed';
+    }
+    return{st};
+  }
+  if(m=='atc'||m=='baseball'){
+    const t=m=='atc'?p.target:bbT(state.round);
+    for(let n=1;n<=20;n++)st[n]='off';st[25]='off';
+    if(t)st[t]='target';
+    return{st};
+  }
+  if(X01(m)||m=='gotcha'){
+    const left=3-state.turn.darts.length,rem=X01(m)?p.score:GOT-p.score;
+    const co=state.turn.bust?null:checkout(rem,left,X01(m)&&state.dbl);
+    return co?{cell:co[0]}:null;
+  }
+  return null;
+}
+function wedge(i,r1,r2){const mid=(-90+i*18)*Math.PI/180,a0=mid-9*Math.PI/180,a1=mid+9*Math.PI/180,c=size/2;ctx.beginPath();ctx.arc(c,c,r2*sc,a0,a1);ctx.arc(c,c,r1*sc,a1,a0,true);ctx.closePath()}
+function drawHL(now){
+  const info=hlInfo();if(!info)return false;
+  const g=G(),c=size/2,p=state.players[state.cur],pulse=RM_MOTION?1:.65+.35*Math.sin(now/260);
+  ctx.save();
+  if(info.st){
+    ORDER.forEach((n,i)=>{
+      const k=info.st[n];if(!k)return;
+      if(k=='off'||k=='dead'){
+        wedge(i,g.bo,g.do);ctx.fillStyle=k=='dead'?'rgba(10,8,7,.78)':'rgba(10,8,7,.62)';ctx.fill();
+        wedge(i,g.do,R.edge);ctx.fillStyle='rgba(10,8,7,.7)';ctx.fill();
+      }else if(k=='target'){
+        wedge(i,g.do,R.edge);ctx.globalAlpha=.55*pulse;ctx.fillStyle=p.c;ctx.fill();ctx.globalAlpha=1;
+        wedge(i,g.bo,g.do);ctx.lineWidth=3;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;ctx.stroke();ctx.globalAlpha=1;
+      }else if(k=='closed'){
+        wedge(i,g.do,R.edge);ctx.fillStyle='rgba(46,155,91,.75)';ctx.fill();
+        wedge(i,g.bo,g.do);ctx.fillStyle='rgba(46,155,91,.18)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#2e9b5b';ctx.stroke();
+      }
+      if(k=='dead'||k=='closed'){
+        const a=(-90+i*18)*Math.PI/180,x=c+Math.cos(a)*R.num*sc,y=c+Math.sin(a)*R.num*sc;
+        ctx.fillStyle='#f3e6c8';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.font=`700 ${Math.round(26*sc)}px 'Barlow Condensed','Arial Narrow',sans-serif`;ctx.fillText(n,x,y);
+        if(k=='dead'){ctx.strokeStyle='#e03a3e';ctx.lineWidth=Math.max(2,3*sc);const d=13*sc;ctx.beginPath();ctx.moveTo(x-d,y-d);ctx.lineTo(x+d,y+d);ctx.moveTo(x+d,y-d);ctx.lineTo(x-d,y+d);ctx.stroke()}
+      }
+    });
+    const b=info.st[25];
+    if(b){
+      ctx.beginPath();ctx.arc(c,c,g.bo*sc,0,7);
+      if(b=='off'||b=='dead'){ctx.fillStyle=b=='dead'?'rgba(10,8,7,.78)':'rgba(10,8,7,.62)';ctx.fill()}
+      else if(b=='target'){ctx.lineWidth=3;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;ctx.stroke();ctx.globalAlpha=1}
+      else{ctx.lineWidth=3;ctx.strokeStyle='#2e9b5b';ctx.stroke()}
+    }
+  }else if(info.cell){
+    const t=info.cell;ctx.lineWidth=4;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;
+    if(t.n==25){ctx.beginPath();ctx.arc(c,c,(t.m==2?g.bi:g.bo)*sc,0,7);ctx.stroke()}
+    else{const i=ORDER.indexOf(t.n);const r=t.m==3?[g.ti,g.to]:t.m==2?[g.di,g.do]:[g.to,g.di];wedge(i,r[0],r[1]);ctx.stroke()}
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  return !RM_MOTION;
+}
+let hlLive=false,hlLast=0;
 function frame(now){
   requestAnimationFrame(frame);
-  if(!dirty&&!aim&&!anims.length)return;
-  dirty=false;
+  if(!dirty&&!aim&&!anims.length&&!(hlLive&&now-hlLast>40))return;
+  dirty=false;hlLast=now;
   const c=size/2;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size,size);
   ctx.drawImage(off,0,0,size,size);
+  hlLive=drawHL(now);
   if(state)state.turn.darts.forEach(d=>{if(d.x!=null&&Math.hypot(d.x,d.y)<R.edge)drawDart(c+d.x*sc,c+d.y*sc,state.players[state.cur].c)});
   anims=anims.filter(a=>now-a.t<900);
   anims.forEach(a=>{const k=(now-a.t)/900;ctx.globalAlpha=1-k;ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=4;
