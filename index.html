@@ -167,6 +167,31 @@ tr.dead td{opacity:.35}
     <div class="row"><button id="setupBtn2" class="ghost">Réglages</button><button id="againBtn" class="pri">Revanche</button></div>
   </div>
 </div>
+<style>
+#gate{position:fixed;inset:0;z-index:30;background:radial-gradient(ellipse 70% 60% at 50% 40%,#33241c 0,#1a1412 55%,var(--bg) 100%),var(--bg);display:grid;place-items:center;padding:16px;overflow:auto}
+#gate[hidden]{display:none}
+.gbox{width:min(330px,100%);display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.gbox .gt{font-family:var(--hd);font-weight:700;font-size:44px;line-height:1}
+.gbox .gt span{color:var(--red)}
+.gbox h2{font-size:30px;letter-spacing:.5px}
+.dots{display:flex;gap:14px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}
+.dots i.on{background:var(--ink)}
+#gMsg{color:var(--mut);min-height:24px;margin:0}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.pad button{min-height:64px;font-family:var(--hd);font-size:30px;background:var(--pan2)}
+.gbox.err .dots{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+</style>
+<div id="gate" role="dialog" aria-labelledby="gT">
+  <div class="gbox" id="gbox">
+    <div class="gt">Darts<span>.</span></div>
+    <h2 id="gT">CODE</h2>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <p id="gMsg">Entre le code pour ouvrir le jeu</p>
+    <div class="pad" id="pad"><button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="C" aria-label="Tout effacer">C</button><button data-k="0">0</button><button data-k="B" aria-label="Effacer un chiffre">⌫</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -625,7 +650,24 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 $('#installBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;$('#installBtn').hidden=true};
 try{if('serviceWorker' in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 
-setSound();buildBoard();openSetup(true);requestAnimationFrame(frame);
+/* ---------- écran code ---------- */
+const CODE='1111';let code='';
+const drawDots=()=>document.querySelectorAll('#dots i').forEach((d,i)=>d.classList.toggle('on',i<code.length));
+function press(k){
+  if($('#gate').hidden)return;
+  if(k=='B')code=code.slice(0,-1);else if(k=='C')code='';else if(code.length<4)code+=k;
+  drawDots();
+  if(code.length<4)return;
+  if(code===CODE){$('#gate').hidden=true;openSetup(true);return}
+  const g=$('#gbox');g.classList.remove('err');void g.offsetWidth;g.classList.add('err');
+  $('#gMsg').textContent='Code incorrect, réessaie';
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+  setTimeout(()=>{code='';drawDots()},350);
+}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)});
+document.addEventListener('keydown',e=>{if($('#gate').hidden)return;if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key=='Backspace')press('B')});
+
+setSound();buildBoard();requestAnimationFrame(frame);
 }
 </script>
 </body>
