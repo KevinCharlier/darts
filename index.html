@@ -214,7 +214,7 @@ tr.dead td{opacity:.35}
 const $=s=>document.querySelector(s);
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const R={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170,num:196,edge:228};
-const RM={bi:14,bo:30,ti:80,to:112,di:138,do:170,num:196,edge:228};
+const RM={bi:9.5,bo:22,ti:92,to:108,di:154,do:170,num:196,edge:228};
 const G=()=>(state?state.input:cfg.input)=='marker'?RM:R;
 function remap(x,y,f,t){const r=Math.hypot(x,y);if(!r)return{x,y};const A=[0,f.bi,f.bo,f.ti,f.to,f.di,f.do],B=[0,t.bi,t.bo,t.ti,t.to,t.di,t.do];let n=r-f.do+t.do;for(let i=1;i<A.length;i++)if(r<=A[i]){n=B[i-1]+(r-A[i-1])/(A[i]-A[i-1])*(B[i]-B[i-1]);break}return{x:x*n/r,y:y*n/r}}
 const COLORS=['#e03a3e','#3aa0e0','#f2c14e','#a77be0','#f07f2e','#2ec4b6','#ec6fb0','#9bd14b'];
@@ -458,7 +458,7 @@ function render(){
   $('#hint').innerHTML=hint;
   $('#help').textContent=state.input=='virtual'
     ?'Maintiens le doigt (ou la souris) sur la cible, glisse pour viser, et relâche quand le cercle est le plus petit.'
-    :'Touche la case où ta fléchette s’est plantée (doubles et triples sont agrandis). Appui long sur un chiffre pour choisir simple, double ou triple. « Raté » si elle est hors cible.';
+    :'Touche la case où ta fléchette s’est plantée (doubles et triples sont 2 fois plus larges). Appui long sur un chiffre pour choisir simple, double ou triple. « Raté » si elle est hors cible.';
   $('#inputBtn').textContent=state.input=='virtual'?'Mode : lancer':'Mode : marqueur';
   $('#missBtn').hidden=!!p.bot;
   $('#missBtn').disabled=busy||state.over||state.pending;
