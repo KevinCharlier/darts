@@ -122,6 +122,7 @@ tr.dead td{opacity:.35}
 .krow b{font-size:17px;display:flex;flex-direction:column;line-height:1.2;color:var(--pc)}.krow b small{color:var(--mut);font-weight:400;font-size:13px}
 .krow strong{font-family:var(--hd);font-size:44px;line-height:1}
 .krow span{font-family:var(--hd);font-size:24px;min-width:3.2em;text-align:right}
+.krow.win{background:color-mix(in srgb,var(--pc) 22%,var(--pan2))}.krow.win b{color:var(--ink)}
 .krow.no{opacity:.45}.krow.no span{font-family:Barlow,sans-serif;font-size:14px}
 .knone{color:var(--mut);margin:4px 0 0}
 </style>
@@ -482,7 +483,7 @@ function render(){
   }else if(state.mode=='gotcha'){
     const rem=GOT-p.score,left=3-t.darts.length,co=t.bust?null:checkout(rem,left,false);
 
-    hint='Il te manque <strong>'+rem+'</strong> pour '+GOT+' pile'+(co?' : <strong>'+co.map(d=>d.label).join(' · ')+'</strong>':'')+'. Les scores pour éliminer sont dans le cadre « Éliminer ».';
+    hint='Il te manque <strong>'+rem+'</strong> pour '+GOT+' pile'+(co?' : <strong>'+co.map(d=>d.label).join(' · ')+'</strong>':'')+'. Voir le cadre « Gagner ou éliminer ».';
   }else if(state.mode=='baseball'){
     const tg=bbT(state.round);
     hint=(state.round>BB?'Manche supplémentaire ':'Manche '+state.round+'/'+BB+' : ')+'vise le <strong>'+(tg==25?'Bull':tg)+'</strong> (simple 1, double 2, triple 3)';
@@ -519,7 +520,8 @@ function render(){
 
   const KL=killList();
   $('#gotcha').innerHTML=state.mode!='gotcha'||state.over?'':
-    '<section class="kill"><h2>Éliminer <small>avec '+(3-t.darts.length)+' fléchette'+(3-t.darts.length>1?'s':'')+'</small></h2>'+
+    '<section class="kill"><h2>Gagner ou éliminer <small>avec '+(3-t.darts.length)+' fléchette'+(3-t.darts.length>1?'s':'')+'</small></h2>'+
+    (()=>{const rem=GOT-p.score,left=3-t.darts.length,co=state.pending||left<1?null:checkout(rem,left,false);return `<div class="krow win${co?'':' no'}" style="--pc:${p.c}"><b>Gagner<small>${GOT} pile</small></b><strong>${rem}</strong><span>${co?co.map(d=>d.label).join(' · '):'impossible'}</span></div>`})()+
     (KL.length?KL.map(k=>`<div class="krow${k.co?'':' no'}" style="--pc:${k.o.c}"><b>${esc(k.o.name)}<small>à ${k.o.score}${k.b?' · par rebond':''}</small></b><strong>${k.need}</strong><span>${k.co?k.co.map(d=>d.label).join(' · '):'impossible'}</span></div>`).join('')
       :'<p class="knone">Personne à éliminer pour l\u2019instant.</p>')+'</section>';
   $('#hist').innerHTML=state.log.length?state.log.slice(-60).reverse().map(e=>{const q=state.players[e.i];return`<li><span class="r">M${e.r}</span><b style="color:${q.c}">${esc(q.name)}</b><span class="d">${e.d.map(esc).join(' ')}</span><span class="t">${e.b?'Bust':e.t}</span><small>${esc(e.a)}</small></li>`}).join(''):'<li class="empty">Les volées apparaîtront ici.</li>';
