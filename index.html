@@ -21,6 +21,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 body{margin:0;background:radial-gradient(ellipse 70% 60% at 32% 42%,#33241c 0,#1a1412 55%,var(--bg) 100%) fixed,var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--pan2);font-weight:600}
@@ -628,16 +630,17 @@ cv.addEventListener('pointerup',e=>{
   if(canPlay())throwAt(x,y);
 });
 cv.addEventListener('pointercancel',()=>{if(aim)clearTimeout(aim.lp);aim=null;dirty=true});
+let pickT0=0;
 function openPick(n){
   const opts=n==25?[[25,1,'25'],[25,2,'Bull']]:[[n,1,''+n],[n,2,'D'+n],[n,3,'T'+n]];
   $('#pickT').textContent=n==25?'Bull':'Le '+n;
   $('#pickB').innerHTML=opts.map(o=>`<button data-n="${o[0]}" data-m="${o[1]}">${o[2]}<small>${o[1]==1?'simple':o[1]==2?(n==25?'50':'double'):'triple'}</small></button>`).join('');
-  $('#pick').hidden=false;
+  $('#pick').hidden=false;pickT0=performance.now();
   try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}
 }
-$('#pickB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('#pick').hidden=true;if(!canPlay())return;const a=aimPoint({n:+b.dataset.n,m:+b.dataset.m});throwAt(a.x,a.y)});
+$('#pickB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||performance.now()-pickT0<350)return;$('#pick').hidden=true;if(!canPlay())return;const a=aimPoint({n:+b.dataset.n,m:+b.dataset.m});throwAt(a.x,a.y)});
 $('#pickX').onclick=()=>{$('#pick').hidden=true};
-$('#pick').addEventListener('click',e=>{if(e.target.id=='pick')$('#pick').hidden=true});
+$('#pick').addEventListener('click',e=>{if(e.target.id=='pick'&&performance.now()-pickT0>350)$('#pick').hidden=true});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 new ResizeObserver(buildBoard).observe(wrap);
 if(document.fonts)document.fonts.ready.then(buildBoard);
@@ -704,6 +707,8 @@ document.addEventListener('keydown',e=>{if($('#gate').hidden)return;if(/^[0-9]$/
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.tagName!='INPUT')e.preventDefault()});
+document.addEventListener('selectstart',e=>{if(e.target.tagName!='INPUT')e.preventDefault()});
 setSound();buildBoard();requestAnimationFrame(frame);
 }
 </script>
