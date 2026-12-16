@@ -219,7 +219,7 @@ const R={bi:6.35,bo:15.9,ti:99,to:107,di:162,do:170,num:196,edge:228};
 const RM={bi:9.5,bo:22,ti:92,to:108,di:154,do:170,num:196,edge:228};
 const G=()=>(state?state.input:cfg.input)=='marker'?RM:R;
 function remap(x,y,f,t){const r=Math.hypot(x,y);if(!r)return{x,y};const A=[0,f.bi,f.bo,f.ti,f.to,f.di,f.do],B=[0,t.bi,t.bo,t.ti,t.to,t.di,t.do];let n=r-f.do+t.do;for(let i=1;i<A.length;i++)if(r<=A[i]){n=B[i-1]+(r-A[i-1])/(A[i]-A[i-1])*(B[i]-B[i-1]);break}return{x:x*n/r,y:y*n/r}}
-const COLORS=['#e03a3e','#3aa0e0','#f2c14e','#a77be0','#f07f2e','#2ec4b6','#ec6fb0','#9bd14b'];
+const COLORS=['#3d8bff','#f28c28','#b26cff','#19d3e6','#ff5fc8','#ffd400','#b8c2cc','#6f4cff'];
 const LEVELS={1:['Ordi débutant',40,.08,0],4:['Ordi facile',28,.03,0],2:['Ordi moyen',20,.01,1],3:['Ordi fort',13,0,1],5:['Ordi expert',8,0,1]};
 const LVL_ORDER=[1,4,2,3,5];
 const PREC={deb:20,club:13,pro:8};
