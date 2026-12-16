@@ -116,8 +116,17 @@ tr.dead td{opacity:.35}
 #hist .t{font-family:var(--hd);font-size:20px;font-weight:700;min-width:2.4em;text-align:right}
 #hist small{grid-column:2/-1;color:var(--mut);font-size:13px}
 #hist .empty{display:block;color:var(--mut)}
+.kill{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.kill h2{font-size:26px;margin-bottom:6px}.kill h2 small{font-family:Barlow,sans-serif;font-size:14px;font-weight:400;color:var(--mut)}
+.krow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;padding:8px 10px;border-left:6px solid var(--pc);background:var(--pan2);border-radius:10px;margin-top:8px}
+.krow b{font-size:17px;display:flex;flex-direction:column;line-height:1.2;color:var(--pc)}.krow b small{color:var(--mut);font-weight:400;font-size:13px}
+.krow strong{font-family:var(--hd);font-size:44px;line-height:1}
+.krow span{font-family:var(--hd);font-size:24px;min-width:3.2em;text-align:right}
+.krow.no{opacity:.45}.krow.no span{font-family:Barlow,sans-serif;font-size:14px}
+.knone{color:var(--mut);margin:4px 0 0}
 </style>
   <aside class="side">
+    <div id="gotcha"></div>
     <div id="players"></div>
     <div id="cricket"></div>
     <p class="log" id="log"></p>
@@ -430,6 +439,16 @@ function throwAt(x,y,g){
 
 /* ---------- interface ---------- */
 const MARK=['','/','✕','⊗'];
+function killList(){
+  if(!state||state.mode!='gotcha'||state.over)return[];
+  const p=state.players[state.cur],left=3-state.turn.darts.length;
+  if(state.pending||left<1)return[];
+  return state.players.filter(o=>o!==p&&o.score>0&&o.score!==p.score).map(o=>{
+    if(o.score>p.score){const need=o.score-p.score;return{o,need,co:checkout(need,left,false),b:false}}
+    const need=2*GOT-o.score-p.score;
+    return{o,need,co:need>GOT-p.score?checkout(need,left,false):null,b:true};
+  }).sort((a,b)=>(!!b.co-!!a.co)||a.need-b.need);
+}
 function render(){
   if(!state)return;
   dirty=true;
@@ -449,8 +468,8 @@ function render(){
     hint=open.length?'À fermer : <strong>'+open.join(' · ')+'</strong>'+(open.length<7?' · <span style="color:#2e9b5b">vert</span> = fermé, rapporte des points · <span style="color:#e03a3e">✕</span> = fermé par tous':''):(state.players.length==1?'Tout est fermé : continue à marquer, fin après 20 manches.':'Tout est fermé : marque des points.');
   }else if(state.mode=='gotcha'){
     const rem=GOT-p.score,left=3-t.darts.length,co=t.bust?null:checkout(rem,left,false);
-    const kill=t.bust||state.pending?[]:state.players.filter(o=>o!==p&&o.score>p.score).map(o=>{const need=o.score-p.score,c=checkout(need,left,false);return '<strong style="color:'+o.c+'">'+esc(o.name)+'</strong> ('+o.score+') : fais <strong>'+need+'</strong>'+(c?' → '+c.map(d=>d.label).join(' · '):' (impossible en '+left+' fl.)')});
-    hint='Il te manque <strong>'+rem+'</strong> pour '+GOT+' pile'+(co?' : <strong>'+co.map(d=>d.label).join(' · ')+'</strong>':'')+'.'+(kill.length?'<br>Pour éliminer : '+kill.join(' ; '):'<br>Personne à éliminer pour l\u2019instant : les adversaires sont à égalité ou derrière toi.');
+
+    hint='Il te manque <strong>'+rem+'</strong> pour '+GOT+' pile'+(co?' : <strong>'+co.map(d=>d.label).join(' · ')+'</strong>':'')+'. Les scores pour éliminer sont dans le cadre « Éliminer ».';
   }else if(state.mode=='baseball'){
     const tg=bbT(state.round);
     hint=(state.round>BB?'Manche supplémentaire ':'Manche '+state.round+'/'+BB+' : ')+'vise le <strong>'+(tg==25?'Bull':tg)+'</strong> (simple 1, double 2, triple 3)';
@@ -485,6 +504,11 @@ function render(){
       return`<tr class="${dead?'dead':''}"><td class="n">${n==25?'Bull':n}</td>${state.players.map(q=>`<td class="${q.marks[n]>=3?'cl':''}">${MARK[q.marks[n]]}</td>`).join('')}</tr>`;
     }).join('')+'</tbody></table></div>';
 
+  const KL=killList();
+  $('#gotcha').innerHTML=state.mode!='gotcha'||state.over?'':
+    '<section class="kill"><h2>Éliminer <small>avec '+(3-t.darts.length)+' fléchette'+(3-t.darts.length>1?'s':'')+'</small></h2>'+
+    (KL.length?KL.map(k=>`<div class="krow${k.co?'':' no'}" style="--pc:${k.o.c}"><b>${esc(k.o.name)}<small>à ${k.o.score}${k.b?' · par rebond':''}</small></b><strong>${k.need}</strong><span>${k.co?k.co.map(d=>d.label).join(' · '):'impossible'}</span></div>`).join('')
+      :'<p class="knone">Personne à éliminer pour l\u2019instant.</p>')+'</section>';
   $('#hist').innerHTML=state.log.length?state.log.slice(-60).reverse().map(e=>{const q=state.players[e.i];return`<li><span class="r">M${e.r}</span><b style="color:${q.c}">${esc(q.name)}</b><span class="d">${e.d.map(esc).join(' ')}</span><span class="t">${e.b?'Bust':e.t}</span><small>${esc(e.a)}</small></li>`}).join(''):'<li class="empty">Les volées apparaîtront ici.</li>';
   $('#passBtn').hidden=!!p.bot;
   $('#passBtn').disabled=busy||state.over||state.pending;
@@ -610,7 +634,8 @@ function hlInfo(){
   if(X01(m)||m=='gotcha'){
     const left=3-state.turn.darts.length,rem=X01(m)?p.score:GOT-p.score;
     const co=state.turn.bust?null:checkout(rem,left,X01(m)&&state.dbl);
-    return co?{cell:co[0]}:null;
+    const kills=m=='gotcha'?killList().filter(k=>k.co).map(k=>({cell:k.co[0],c:k.o.c})):[];
+    return co||kills.length?{cell:co?co[0]:null,kills}:null;
   }
   return null;
 }
@@ -646,11 +671,10 @@ function drawHL(now){
       else if(b=='target'){ctx.lineWidth=3;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;ctx.stroke();ctx.globalAlpha=1}
       else{ctx.lineWidth=3;ctx.strokeStyle='#2e9b5b';ctx.stroke()}
     }
-  }else if(info.cell){
-    const t=info.cell;ctx.lineWidth=4;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;
-    if(t.n==25){ctx.beginPath();ctx.arc(c,c,(t.m==2?g.bi:g.bo)*sc,0,7);ctx.stroke()}
-    else{const i=ORDER.indexOf(t.n);const r=t.m==3?[g.ti,g.to]:t.m==2?[g.di,g.do]:[g.to,g.di];wedge(i,r[0],r[1]);ctx.stroke()}
-    ctx.globalAlpha=1;
+  }else{
+    const cellPath=t=>{if(t.n==25){ctx.beginPath();ctx.arc(c,c,(t.m==2?g.bi:g.bo)*sc,0,7)}else{const i=ORDER.indexOf(t.n);const r=t.m==3?[g.ti,g.to]:t.m==2?[g.di,g.do]:[g.to,g.di];wedge(i,r[0],r[1])}};
+    (info.kills||[]).forEach(k=>{cellPath(k.cell);ctx.globalAlpha=.45*pulse;ctx.fillStyle=k.c;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=3;ctx.strokeStyle=k.c;ctx.stroke()});
+    if(info.cell){ctx.lineWidth=4;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;cellPath(info.cell);ctx.stroke();ctx.globalAlpha=1}
   }
   ctx.restore();
   return !RM_MOTION;
