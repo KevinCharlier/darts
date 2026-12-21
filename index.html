@@ -58,7 +58,8 @@ header h1 span{color:var(--red)}
 <style>
 .game{max-width:1240px;margin:0 auto;padding:8px 16px 28px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
 @media(max-width:700px){.game{grid-template-columns:minmax(0,1fr);gap:16px}}
-@media(min-width:701px) and (max-width:1000px){.game{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}#players{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.card .big{font-size:44px}}
+@media(min-width:701px) and (max-width:1000px) and (orientation:landscape){.game{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}#players{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.card .big{font-size:44px}}
+
 .stage{display:flex;flex-direction:column;align-items:center;gap:10px}
 .now{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 14px;border-left:6px solid var(--pc,var(--red))}
 #nowName{font-family:var(--hd);font-size:26px;font-weight:700;flex:1 1 120px}
@@ -71,7 +72,7 @@ header h1 span{color:var(--red)}
 #wrap{width:min(100%,calc(100svh - 230px));min-width:min(100%,300px);aspect-ratio:1;position:relative}
 canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .under{width:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#help{flex:1 1 200px;color:var(--mut);font-size:14px;margin:0}
+#help{display:none}
 </style>
 <main class="game">
   <section class="stage">
@@ -254,6 +255,24 @@ tr.dead td{opacity:.35}
 <div id="vfx" hidden role="dialog" aria-label="Victoire"></div>
 <div id="toast"></div>
 
+<style>
+@media(min-width:600px) and (orientation:portrait){
+ header{padding-top:10px}
+ .game{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:4px}
+ .stage{gap:8px}
+ #wrap{width:min(100%,calc(100svh - 520px))}
+ .under{justify-content:center}
+ .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;align-items:start}
+ #players{grid-column:1;grid-row:1/span 2;grid-template-columns:minmax(0,1fr);gap:8px}
+ #gotcha{grid-column:2;grid-row:1}
+ #cricket{grid-column:2;grid-row:2}
+ #log,.histp{grid-column:1/-1}
+ #log{margin-top:24px}
+ .card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:8px 12px}
+ .card h3{grid-column:1}.card .st{grid-column:1;grid-row:2}.card .big{grid-column:2;grid-row:1/span 2;font-size:50px}
+ .card.act{transform:none}
+}
+</style>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -788,8 +807,13 @@ function drawHL(now){
     }
   }else{
     const cellPath=t=>{if(t.n==25){ctx.beginPath();ctx.arc(c,c,(t.m==2?g.bi:g.bo)*sc,0,7)}else{const i=ORDER.indexOf(t.n);const r=t.m==3?[g.ti,g.to]:t.m==2?[g.di,g.do]:[g.to,g.di];wedge(i,r[0],r[1])}};
-    (info.kills||[]).forEach(k=>{cellPath(k.cell);ctx.globalAlpha=.45*pulse;ctx.fillStyle=k.c;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=3;ctx.strokeStyle=k.c;ctx.stroke()});
-    if(info.cell){ctx.lineWidth=4;ctx.strokeStyle=p.c;ctx.globalAlpha=pulse;cellPath(info.cell);ctx.stroke();ctx.globalAlpha=1}
+    const cells=(info.kills||[]).map(k=>({t:k.cell,c:k.c}));if(info.cell)cells.push({t:info.cell,c:p.c});
+    ctx.fillStyle='rgba(10,8,7,.55)';ctx.beginPath();ctx.arc(c,c,R.edge*sc,0,7);ctx.fill();
+    cells.forEach(k=>{ctx.save();cellPath(k.t);ctx.clip();ctx.drawImage(off,0,0,size,size);ctx.restore()});
+    cells.forEach(k=>{cellPath(k.t);ctx.globalAlpha=.55*pulse;ctx.fillStyle=k.c;ctx.fill();ctx.globalAlpha=1;ctx.lineWidth=Math.max(4,size/110);ctx.strokeStyle=k.c;ctx.stroke()});
+    const seen={};cells.forEach(k=>{const t=k.t,key=t.n+'-'+t.m;if(seen[key])return;seen[key]=1;let x=c,y=c;if(t.n!=25){const a=(-90+ORDER.indexOf(t.n)*18)*Math.PI/180;x=c+Math.cos(a)*R.num*sc;y=c+Math.sin(a)*R.num*sc}else y=c-(g.bo+26)*sc;
+      const lb=t.n==25?(t.m==2?'Bull':'25'):(t.m==3?'T':t.m==2?'D':'')+t.n;ctx.font=`700 ${Math.round(30*sc)}px 'Barlow Condensed',sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';const w=ctx.measureText(lb).width+18*sc,h=40*sc;
+      ctx.fillStyle=k.c;ctx.beginPath();ctx.roundRect?ctx.roundRect(x-w/2,y-h/2,w,h,h/2):ctx.rect(x-w/2,y-h/2,w,h);ctx.fill();ctx.fillStyle='#120f0e';ctx.fillText(lb,x,y+1)});
   }
   ctx.restore();
   return !RM_MOTION;
