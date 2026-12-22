@@ -192,11 +192,20 @@ tr.dead td{opacity:.35}
     <div class="row"><button id="pickX" class="ghost">Annuler</button></div>
   </div>
 </div>
+<div class="ov" id="conf" hidden>
+  <div class="dlg" role="dialog" aria-labelledby="confT" style="width:min(440px,100%);text-align:center">
+    <h2 id="confT">Victoire ?</h2>
+    <p style="margin:0;color:var(--mut)">Dernière fléchette enregistrée</p>
+    <div id="confD" style="font-family:var(--hd);font-weight:700;font-size:72px;line-height:1"></div>
+    <p style="margin:0;color:var(--mut)">Vérifie que c'est bien la bonne case avant de valider.</p>
+    <div class="row" style="justify-content:center"><button id="confNo" class="ghost" style="min-height:60px;font-size:18px;flex:1">Corriger</button><button id="confYes" class="pri" style="min-height:60px;font-size:18px;flex:1">Valider la victoire</button></div>
+  </div>
+</div>
 <div class="ov" id="win" hidden>
   <div class="dlg" role="dialog" aria-labelledby="winTitle">
     <h2 id="winTitle">Victoire</h2>
     <p id="winStats" style="margin:0;color:var(--mut)"></p>
-    <div class="row"><button id="setupBtn2" class="ghost">Réglages</button><button id="againBtn" class="pri">Revanche</button></div>
+    <div class="row"><button id="winUndo" class="ghost">Annuler la dernière fléchette</button><button id="setupBtn2" class="ghost">Réglages</button><button id="againBtn" class="pri">Revanche</button></div>
   </div>
 </div>
 <style>
@@ -402,7 +411,9 @@ function logTurn(){
 function win(i){
   if(i==null){i=state.cur;logTurn()}
   state.over=true;state.winner=i;
-  const tok=token;setTimeout(()=>{if(tok===token)victoryFx(state.players[i],()=>{if(tok===token)showWin()})},350);
+  const tok=token,go=()=>setTimeout(()=>{if(tok===token)victoryFx(state.players[i],()=>{if(tok===token)showWin()})},200);
+  const th=state.players[state.cur],last=state.turn.darts[state.turn.darts.length-1];
+  if(!th.bot&&last)askConfirm(state.players[i],last,go);else go();
 }
 function endTurn(){
   logTurn();
@@ -650,6 +661,14 @@ function gotchaFx(p,vic){
   try{navigator.vibrate&&navigator.vibrate([60,40,60,40,160])}catch(e){}
   clearTimeout(gfxT);gfxT=setTimeout(()=>{g.hidden=true;g.innerHTML=''},2600);
 }
+let confGo=null;
+function askConfirm(p,d,go){
+  confGo=go;$('#confT').textContent=p.name+' gagne ?';$('#confT').style.color=p.c;
+  $('#confD').textContent=d.v?d.label:'Raté';$('#conf').hidden=false;$('#confYes').focus();
+}
+$('#confYes').onclick=()=>{$('#conf').hidden=true;const g=confGo;confGo=null;g&&g()};
+$('#confNo').onclick=()=>{$('#conf').hidden=true;confGo=null;undo();toast('Fléchette annulée : touche la bonne case')};
+$('#winUndo').onclick=()=>{$('#win').hidden=true;undo();toast('Fléchette annulée : touche la bonne case')};
 let toastT;
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1300)}
 
