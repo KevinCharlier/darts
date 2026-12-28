@@ -1031,14 +1031,16 @@ function renderStats(){
   const X=L.filter(x=>X01(x.g.mode)),C=L.filter(x=>x.g.mode=='cricket'),Gt=L.filter(x=>x.g.mode=='gotcha');
   const trend=(list,k)=>{if(list.length<4)return'';const n=Math.min(5,Math.floor(list.length/2)),a=wavg(list.slice(-n),k),b=wavg(list.slice(0,-n),k);if(a==null||b==null)return'';const d=a-b;return `<i class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(k=='mpr'?2:1)} sur les ${n} dernières</i>`};
   const avgX=wavg(X,'avg'),mpr=wavg(C,'mpr');
+  const CW=C.filter(x=>x.r.won).map(x=>({g:x.g,r:{v:x.g.rounds,darts:1}})),crAvg=wavg(CW,'v'),crBest=CW.length?Math.min(...CW.map(x=>x.r.v)):null;
+  const trendLow=list=>{if(list.length<4)return'';const n=Math.min(5,Math.floor(list.length/2)),a=wavg(list.slice(-n),'v'),b=wavg(list.slice(0,-n),'v');const d=a-b;return `<i class="${d<=0?'up':'down'}">${d<=0?'▼':'▲'} ${Math.abs(d).toFixed(1)} manche${Math.abs(d)>=2?'s':''} sur les ${n} dernières</i>`};
   const max=(list,k)=>list.reduce((m,x)=>Math.max(m,x.r[k]||0),0),sum=(list,k)=>list.reduce((a,x)=>a+(x.r[k]||0),0);
   const kp=(v,l,t='')=>`<div class="kpi"><b>${v}</b><span>${l}</span>${t?'<br>'+t:''}</div>`;
   h+=`<div class="kpis">`+kp(L.length,'parties terminées')+kp(L.length?Math.round(wins/L.length*100)+'%':'–',wins+' victoire'+(wins>1?'s':''))+kp(darts,'fléchettes lancées')+
-    kp(avgX!=null?avgX.toFixed(1):'–','moyenne / 3 fl. (301-701)',trend(X,'avg'))+kp(mpr!=null?mpr.toFixed(2):'–','MPR au Cricket',trend(C,'mpr'))+
+    kp(avgX!=null?avgX.toFixed(1):'–','moyenne / 3 fl. (301-701)',trend(X,'avg'))+kp(mpr!=null?mpr.toFixed(2):'–','MPR au Cricket',trend(C,'mpr'))+kp(crAvg!=null?crAvg.toFixed(1):'–','manches pour gagner au Cricket (moy.)'+(crBest?' · record '+crBest:''),trendLow(CW))+
     kp(max(L,'best')||'–','meilleure volée')+kp(sum(X,'t180'),'180')+kp(sum(X,'t100'),'volées de 100+')+kp(max(X,'co')||'–','meilleur finish')+
     kp(sum(Gt,'kills')+' / '+sum(Gt,'killed'),'Gotcha : éliminations faites / subies')+`</div>`;
   // chart
-  const series={x01:{n:'Moyenne 301-701',k:'avg',l:X},cricket:{n:'MPR Cricket',k:'mpr',l:C},gotcha:{n:'Moyenne Gotcha',k:'avg',l:Gt}};
+  const series={x01:{n:'Moyenne 301-701',k:'avg',l:X},cricket:{n:'MPR Cricket',k:'mpr',l:C},crr:{n:'Manches pour gagner (Cricket)',k:'v',l:CW},gotcha:{n:'Moyenne Gotcha',k:'avg',l:Gt}};
   const avail=Object.keys(series).filter(k=>series[k].l.length);
   if(!avail.includes(chartMode))chartMode=avail.sort((a,b)=>series[b].l.length-series[a].l.length)[0]||null;
   h+=`<div class="sbox"><h3>Évolution</h3>`+(chartMode?`<div class="tabs">${avail.map(k=>`<button data-c="${k}" class="${k===chartMode?'on':''}">${series[k].n}</button>`).join('')}</div><svg id="chart" role="img" aria-label="Évolution"></svg><small class="empty">Chaque point est une partie ; la ligne claire est la moyenne glissante sur 5 parties.</small>`:`<p class="empty">Joue quelques parties pour voir ta courbe.</p>`)+`</div>`;
@@ -1050,7 +1052,7 @@ function renderStats(){
     <div class="sbox"><h3>Contre l’ordinateur</h3>${Object.keys(vs).length?LVL_ORDER.filter(k=>vs[k]).map(k=>`<div class="srow" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${LEVELS[k][0]}</span><b>${vs[k].w} V · ${vs[k].l} D</b></div>`).join(''):`<p class="empty">Aucune partie contre l’ordinateur.</p>`}
     <h3 style="margin-top:16px">Par jeu</h3>${Object.entries(L.reduce((m,{g,r})=>{const k=MODE_NAMES[g.mode]||g.mode;m[k]=m[k]||{n:0,w:0};m[k].n++;if(r.won)m[k].w++;return m},{})).map(([k,v])=>`<div class="srow" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${k}</span><b>${v.w} / ${v.n}</b></div>`).join('')||'<p class="empty">–</p>'}</div></div>`;
   // recent
-  h+=`<div class="sbox"><h3>Dernières parties</h3><div class="glist">${L.slice(-15).reverse().map(({g,r})=>{const st=X01(g.mode)?'moy. '+r.avg:g.mode=='cricket'?'MPR '+r.mpr:g.mode=='gotcha'?r.kills+' élim.':r.pts!=null?r.pts+' pts':r.darts+' fl.';const op=g.players.filter(o=>o!==r).map(o=>esc(o.name)+(o.bot?' ('+(LEVELS[o.bot]||[''])[0].replace('Ordi ','')+')':'')).join(', ');return `<div><small>${fmtD(g.d)}</small><span><b>${MODE_NAMES[g.mode]||g.mode}</b> <small>${op?'contre '+op:'solo'} · ${st}</small></span><span class="${r.won?'w':'l'}">${r.won?'Victoire':'Défaite'}</span></div>`}).join('')||'<p class="empty">Aucune partie terminée.</p>'}</div></div>`;
+  h+=`<div class="sbox"><h3>Dernières parties</h3><div class="glist">${L.slice(-15).reverse().map(({g,r})=>{const st=(r.won?'en '+g.rounds+' manche'+(g.rounds>1?'s':'')+' · ':'')+(X01(g.mode)?'moy. '+r.avg:g.mode=='cricket'?'MPR '+r.mpr:g.mode=='gotcha'?r.kills+' élim.':r.pts!=null?r.pts+' pts':r.darts+' fl.');const op=g.players.filter(o=>o!==r).map(o=>esc(o.name)+(o.bot?' ('+(LEVELS[o.bot]||[''])[0].replace('Ordi ','')+')':'')).join(', ');return `<div><small>${fmtD(g.d)}</small><span><b>${MODE_NAMES[g.mode]||g.mode}</b> <small>${op?'contre '+op:'solo'} · ${st}</small></span><span class="${r.won?'w':'l'}">${r.won?'Victoire':'Défaite'}</span></div>`}).join('')||'<p class="empty">Aucune partie terminée.</p>'}</div></div>`;
   // manage
   h+=`<div class="sbox"><h3>Gérer « ${esc(P.name)} »</h3><div class="srow"><input id="pRen" value="${esc(P.name)}" maxlength="16" aria-label="Nouveau nom"><button class="ghost" data-a="ren">Renommer</button><button class="ghost" data-a="del" style="color:#ff7a7a">${delArm?'Confirmer la suppression':'Supprimer le profil'}</button></div><small class="empty">Supprimer efface le profil et son historique sur cet appareil.</small></div>`+exportBox();
   $('#sx').innerHTML=h;
@@ -1064,7 +1066,7 @@ function drawChart(sr){
   const X=i=>pad+(pts.length<2?(W-2*pad)/2:i*(W-2*pad)/(pts.length-1)),Y=v=>H-pad+((lo-v)/(hi-lo))*(H-2*pad);
   const roll=pts.map((_,i)=>{const a=pts.slice(Math.max(0,i-4),i+1);return a.reduce((x,y)=>x+y,0)/a.length});
   const col=db.profiles.findIndex(p=>p.id===selP),c=COLORS[(col<0?0:col)%COLORS.length];
-  const fx=v=>sr.k=='mpr'?v.toFixed(2):v.toFixed(0);
+  const fx=v=>sr.k=='mpr'?v.toFixed(2):sr.k=='v'?v.toFixed(0):v.toFixed(0);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=`<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#3a312c"/><text x="4" y="${Y(hi)+12}" fill="#b4a68b" font-size="12">${fx(hi)}</text><text x="4" y="${H-pad}" fill="#b4a68b" font-size="12">${fx(lo)}</text>`+
     `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".5" points="${pts.map((v,i)=>X(i)+','+Y(v)).join(' ')}"/>`+
